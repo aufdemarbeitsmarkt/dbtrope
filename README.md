@@ -319,7 +319,32 @@ Pieces, instruments and effects are plain YAML files, not dbt models: there's no
 
 - `make docs` generates and serves dbt docs: every model with its description, columns, tests and lineage. The overview page explains where to look.
 - `make score PIECE=<piece>` prints a built piece's notes by section, bar and beat, with chords spelled out (`analyses/score_listing.sql`).
+- `make levels PIECE=<piece>` shows how loud each instrument is before its effects, and the mix after them, with a rough shape of each over time (`analyses/sound_levels.sql`).
 - `score_notes` is the score as a table, for any query you like.
+
+Each build replaces the render tables, so `make score` and `make levels` show the pieces the last build rendered: one piece, or every piece after `PIECE=all`. Both print through `scripts/show_analysis.py`, which reads `dbtrope.duckdb` read-only, so run them after a build rather than during one.
+
+## Trying out a sound
+
+`make audition` plays a short test phrase on one instrument, so you can hear an instrument or effect without writing a piece:
+
+```sh
+make audition INSTRUMENT=pluck                     # a stored instrument, with its own effects
+make audition INSTRUMENT=glass EFFECT=none         # with its own effects turned off
+make audition INSTRUMENT=glass EFFECT=hall         # a stored effect, replacing glass's own reverb
+make audition INSTRUMENT=pluck EFFECT=slapback,room
+make audition INSTRUMENT=~/sketches/bell.yml EFFECT=~/sketches/cave.yml   # files not stored yet
+```
+
+The phrase is `music/templates/audition.yml`: a held note, short notes, the same note from soft to loud, a scale, a chord and one note across five octaves, each followed by a rest long enough to hear the release and any echoes fade. `scripts/audition.py` copies it to `target/auditions/`, declaring the instrument from `INSTRUMENT` and `EFFECT`, and the copy is built like any other piece. Each audition is written to `output/audition_<instrument>_<effect>.wav`, so two can be compared by ear. Then the audition's levels are printed:
+
+```
+│ piece_id                     │ signal │ peak_db │ rms_db │ crest_db │ shape                                                        │
+│ audition_pluck_slapback_room │ sound  │     0.8 │  -20.9 │     21.7 │ ▇▅▅▅▅▅    ▇▇▇       ▆▇▇█▇▅    ▇▇▇▇▇▇    █▆▆▆▆▆    ▇▇▇▇▇▇▅    │
+│ audition_pluck_slapback_room │ mix    │    -1.0 │  -22.5 │     21.5 │ ▇▅▅▅▅▅    ▇▇▇▃      ▆▇▇█▇▅    ██▇█▇▅    █▆▆▆▆▆    ▇▇▇▇▇▇▅    │
+```
+
+The `sound` row is the instrument before its effects and `mix` is the file as written, so the difference between them is what the effects did: here the slapback's echoes after the short notes. `shape` is each signal's loudest sample in 60 slices of the piece, in 6 dB steps below its own peak, so quiet tails still show. `crest_db` is peak over RMS: reverb and sustain bring it down. Edit `music/templates/audition.yml` to change what every audition plays. Notes outside the instrument's range warn but play.
 
 ## Layout
 
@@ -328,7 +353,7 @@ music/
   pieces/              one .yml per composition
   instruments/         one .yml per stored instrument
   effects/             one .yml per stored effect
-  templates/           commented starting points for a piece, an instrument and an effect
+  templates/           commented starting points for a piece, an instrument and an effect, and the audition phrase
 seeds/                 seed_<name>.csv: music theory reference tables
 models/
   base/                theory tables from seeds; piece and instrument files read and flattened into rows
@@ -338,8 +363,11 @@ models/
   render/              partials, mixed samples, effects, WAV and MIDI output
   */_<directory>.yml   one file documenting and testing every model in the directory
 analyses/score_listing.sql  a piece's notes by bar and beat, for make score
+analyses/sound_levels.sql   each instrument's and the mix's level and shape, for make levels and make audition
 scripts/check_layers.py  enforces which layers may read which, model naming and where models are documented
 scripts/new_from_template.py creates a piece or instrument file from its template
+scripts/audition.py    writes the audition phrase on one instrument, for make audition
+scripts/show_analysis.py prints a compiled analysis's results at full width
 docs/sql_style.md      how SQL is written here
 ```
 
