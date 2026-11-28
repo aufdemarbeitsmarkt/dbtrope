@@ -57,11 +57,17 @@ events_with_settings as (
         coalesce(
             voice_settings.improv_length,
             count(*) over (
-                partition by written_events.piece_id, written_events.section_name, written_events.voice_id
+                partition by
+                    written_events.piece_id,
+                    written_events.section_name,
+                    written_events.voice_id
             )
         ) as improv_length,
         count(*) over (
-            partition by written_events.piece_id, written_events.section_name, written_events.voice_id
+            partition by
+                written_events.piece_id,
+                written_events.section_name,
+                written_events.voice_id
         ) as written_event_count
     from written_events
     join voice_settings
@@ -77,8 +83,19 @@ permuted_pitches as (
         section_name,
         voice_id,
         row_number() over (
-            partition by piece_id, section_name, voice_id
-            order by hash(improv_seed, piece_id, section_name, voice_id, event_index), event_index
+            partition by
+                piece_id,
+                section_name,
+                voice_id
+            order by
+                hash(
+                    improv_seed,
+                    piece_id,
+                    section_name,
+                    voice_id,
+                    event_index
+                ),
+                event_index
         ) as event_index,
         pitch_spec
     from events_with_settings
@@ -113,11 +130,19 @@ numbered_transitions as (
         from_pitch_spec,
         to_pitch_spec,
         row_number() over (
-            partition by piece_id, section_name, voice_id, from_pitch_spec
+            partition by
+                piece_id,
+                section_name,
+                voice_id,
+                from_pitch_spec
             order by event_index
         ) as transition_index,
         count(*) over (
-            partition by piece_id, section_name, voice_id, from_pitch_spec
+            partition by
+                piece_id,
+                section_name,
+                voice_id,
+                from_pitch_spec
         ) as transition_count
     from transitions
     where to_pitch_spec is not null
@@ -197,7 +222,12 @@ improvised_pitches as (
 
 /*
     An improvised voice keeps its written rhythm and velocities event by
-    event; a walk longer than the written line repeats them from the start.
+    event**; a walk longer than the written line repeats them from the start.
+
+    **TODO (2026-11-28): 
+        we should evaluate this some more inthe future, e.g. one may want to 
+        apply markov to the rhythm or event velocities. Instead, this may be 
+        an opportunity to make markov a type of generator.
 */
 improvised_events as (
     select
@@ -214,7 +244,10 @@ improvised_events as (
         and events_with_settings.section_name = improvised_pitches.section_name
         and events_with_settings.voice_id = improvised_pitches.voice_id
         and events_with_settings.event_index = (
-            ((improvised_pitches.event_index - 1) % events_with_settings.written_event_count)
+            (
+                (improvised_pitches.event_index - 1) 
+                % events_with_settings.written_event_count
+            )
             + 1
         )
 )

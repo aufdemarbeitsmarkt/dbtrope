@@ -45,7 +45,9 @@ timed_events as (
         voice_id,
         -- a voice's events never overlap, so their start times order them
         row_number() over (
-            partition by piece_id, voice_id
+            partition by
+                piece_id,
+                voice_id
             order by start_beats
         ) as event_index,
         form_index,

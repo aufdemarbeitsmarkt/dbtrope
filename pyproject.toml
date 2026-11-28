@@ -5,7 +5,7 @@ description = "Compose music with a dbt project: YAML pieces, SQL synthesis in D
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "dbt-core>=1.10,<2",
+    "dbt-core>=1.12,<2",
     "dbt-duckdb>=1.10,<2",
 ]
 

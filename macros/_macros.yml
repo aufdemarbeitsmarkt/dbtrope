@@ -14,6 +14,6 @@ macros:
       that builds its taps. Each effect model in intermediate/effects/
       declares its name with config(meta={'effect_name': ...}), beside the
       logic that reads its settings, so adding an effect needs no list of
-      names to keep up. base/effect_registry and instrument_effect_taps read
+      names to keep up. base/lookups/effect_registry and instrument_effect_taps read
       it. Empty while dbt parses, since the graph is only filled in when dbt
       executes.

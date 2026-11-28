@@ -1,52 +1,8 @@
-# Every model in base/: music theory tables from seeds, and piece and
-# instrument YAML flattened into rows. Models are in lineage order.
+# Every model in base/pieces/: each piece's YAML flattened into one table per
+# part of a piece, with its instruments and effects resolved. Models are in
+# lineage order.
 
 models:
-  - name: note_names
-    description: >
-      Every spelled note name in MIDI range, one row per note_name (C4, C#4,
-      Db4, …), with its MIDI note. Octaves follow scientific pitch notation:
-      C4 is middle C, MIDI 60. Enharmonic spellings share a midi_note.
-    columns:
-      - name: note_name
-        data_tests: [unique, not_null]
-      - name: midi_note
-        data_tests: [not_null]
-
-  - name: scale_semitones
-    description: >
-      Each scale as a list, one row per scale_name. semitones_above_root[n]
-      is scale degree n's distance above the root, for n from 1 to
-      degree_count.
-    columns:
-      - name: scale_name
-        data_tests: [unique, not_null]
-      - name: semitones_above_root
-        data_tests: [not_null]
-      - name: degree_count
-        data_tests: [not_null]
-
-  - name: piece_files
-    description: >
-      The piece files the build reads, one row per piece_id, with each
-      file's YAML as JSON. The piece var chooses them: a piece name
-      (nocturne), a path to a .yml file anywhere, or all for every .yml in
-      the pieces_dir var (music/pieces/). dbt build stops if it isn't given. A piece's id is its
-      file name.
-    config:
-      pieces_dir: "{{ var('pieces_dir') }}"
-      piece: "{{ var('piece') or '' }}"
-    columns:
-      - name: piece_id
-        description: The file's name without .yml.
-        data_tests: [unique, not_null]
-      - name: file_path
-        description: Where the file was read from, relative to the directory dbt runs in.
-        data_tests: [not_null]
-      - name: score
-        description: The file's YAML as JSON.
-        data_tests: [not_null]
-
   - name: pieces
     description: >
       Every piece in the build, one row per piece_id, with its piece-wide
@@ -324,48 +280,6 @@ models:
               arguments:
                 expression: "between 0 and 127"
 
-  - name: instruments
-    description: >
-      The stored instrument library, one row per instrument_name: every
-      .yml in the instruments_dir var (music/instruments/), with its YAML as
-      JSON. An instrument's name is its file name. Every build reads the
-      whole library, whichever pieces it renders.
-    config:
-      instruments_dir: "{{ var('instruments_dir') }}"
-    columns:
-      - name: instrument_name
-        description: "The file's name without .yml, which pieces use in instrument: and use:."
-        data_tests: [unique, not_null]
-      - name: file_path
-        description: Where the file was read from, relative to the directory dbt runs in.
-        data_tests: [not_null]
-      - name: definition
-        description: The instrument's YAML as JSON.
-
-  - name: effects
-    description: >
-      The stored effect library, one row per named_effect: every .yml in the
-      effects_dir var (music/effects/), with its YAML as JSON. A file holds one
-      effect beside an optional description, as reverb: {seconds: 2.5}, and
-      its name is the name an instrument's effect gives in use:. Every build
-      reads the whole library, whichever pieces it renders.
-    config:
-      effects_dir: "{{ var('effects_dir') }}"
-    data_tests:
-      # one effect per file, so use: names exactly one
-      - expression_is_true:
-          arguments:
-            expression: "len(list_filter(json_keys(definition), lambda k: k != 'description')) = 1"
-    columns:
-      - name: named_effect
-        description: "The file's name without .yml, which instruments give in use:."
-        data_tests: [unique, not_null]
-      - name: file_path
-        description: Where the file was read from, relative to the directory dbt runs in.
-        data_tests: [not_null]
-      - name: definition
-        description: The effect's YAML as JSON.
-
   - name: piece_instruments
     description: >
       Every instrument each piece uses, resolved, one row per piece_id and
@@ -479,24 +393,6 @@ models:
           - expression_is_true:
               arguments:
                 expression: ">= 0"
-
-  - name: effect_registry
-    description: >
-      Every effect an instrument can have, one row per effect_name: the
-      effect's name, the model in intermediate/effects/ that builds its taps
-      and that model's description. Each effect model declares its name with
-      config(meta={'effect_name': ...}), and macros/effect_models.sql reads
-      them from dbt's graph, so there's no list to keep up. An effect name
-      not here fails the build, and named and stored effects can't take one.
-    columns:
-      - name: effect_name
-        description: The name instruments list the effect by under effects:, such as delay.
-        data_tests: [unique, not_null]
-      - name: model_name
-        description: The effect model, such as int_taps__delayed.
-        data_tests: [unique, not_null]
-      - name: description
-        description: The effect model's description, with its settings and defaults.
 
   - name: piece_effects
     description: >
@@ -626,7 +522,7 @@ unit_tests:
           - {piece_id: p, instrument_name: bell}
           - {piece_id: p, instrument_name: pad}
           - {piece_id: p, instrument_name: missing}
-      - input: ref('instruments')
+      - input: ref('instrument_files')
         format: sql
         rows: |
           select
@@ -662,7 +558,7 @@ unit_tests:
       - input: ref('piece_effects')
         rows:
           - {piece_id: p, named_effect: hall, effect_name: reverb, effect_settings: '{"seconds": 2.5, "mix": 0.3}'}
-      - input: ref('effects')
+      - input: ref('effect_files')
         format: sql
         rows: |
           select * from (values

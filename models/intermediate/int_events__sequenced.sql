@@ -56,8 +56,13 @@ select
     -- an event starts when the voice's earlier events in the section have all ended
     coalesce(
         sum(duration_beats) over (
-            partition by piece_id, section_name, voice_id
-            order by repetition_index, _play_order
+            partition by
+                piece_id,
+                section_name,
+                voice_id
+            order by
+                repetition_index,
+                _play_order
             rows between unbounded preceding and 1 preceding
         ),
         0

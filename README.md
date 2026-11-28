@@ -301,12 +301,12 @@ Every build reads the whole instrument and effect libraries, so after changing a
 
 ### How files get into the build
 
-Pieces, instruments and effects are plain YAML files, not dbt models: there's nothing to register after adding, renaming or removing one. Three Python models in `base/` read them with PyYAML (which dbt already installs): `piece_files` reads the piece the `piece` var names, or every `.yml` in the `pieces_dir` var for `piece: all`, and `instruments` and `effects` read every `.yml` in the `instruments_dir` and `effects_dir` vars. Everything after that is SQL. dbt doesn't watch the files, so state-based selection such as `state:modified` won't notice an edited piece; build it by name instead.
+Pieces, instruments and effects are plain YAML files, not dbt models: there's nothing to register after adding, renaming or removing one. Three Python models in `base/files/` read them with PyYAML (which dbt already installs), because DuckDB has no YAML reader: `piece_files` reads the piece the `piece` var names, or every `.yml` in the `pieces_dir` var for `piece: all`, and `instrument_files` and `effect_files` read every `.yml` in the `instruments_dir` and `effects_dir` vars. Everything after that is SQL. dbt doesn't watch the files, so state-based selection such as `state:modified` won't notice an edited piece; build it by name instead.
 
 ## How a note becomes sound
 
-1. `base/piece_files`, `base/instruments` and `base/effects` read the piece, instrument and effect files into JSON. The rest of `base/` flattens each piece into `pieces`, `piece_motifs`, `piece_sections`, `piece_form`, `piece_voices` and `piece_voice_events`, and resolves its instruments into `piece_instruments`, `piece_instrument_partials` and `piece_instrument_effects`, starting any effect with `use:` from the piece's named effects in `piece_effects` or the stored ones in `effects`.
-2. In `intermediate/`, `int_events__improvised` replaces an improvising voice's pitches with its permutation or markov walk. `int_notes__pitched` turns note names, degrees and chords into MIDI numbers and frequencies, using `base/note_names` and `base/scale_semitones` and inverting where asked. `int_events__sequenced` applies repeats, retrograde and augmentation and places each event within its section. Each effect has its own model in `intermediate/effects/`: `int_taps__delayed` and `int_taps__reverberated` turn an instrument's delay and reverb settings into taps, delayed and scaled copies of its sound.
+1. In `base/files/`, `piece_files`, `instrument_files` and `effect_files` read the piece, instrument and effect files into JSON. `base/pieces/` flattens each piece into `pieces`, `piece_motifs`, `piece_sections`, `piece_form`, `piece_voices` and `piece_voice_events`, and resolves its instruments into `piece_instruments`, `piece_instrument_partials` and `piece_instrument_effects`, starting any effect with `use:` from the piece's named effects in `piece_effects` or the stored ones in `effect_files`.
+2. In `intermediate/`, `int_events__improvised` replaces an improvising voice's pitches with its permutation or markov walk. `int_notes__pitched` turns note names, degrees and chords into MIDI numbers and frequencies, using `base/lookups/note_names` and `base/lookups/scale_semitones` and inverting where asked. `int_events__sequenced` applies repeats, retrograde and augmentation and places each event within its section. Each effect has its own model in `intermediate/effects/`: `int_taps__delayed` and `int_taps__reverberated` turn an instrument's delay and reverb settings into taps, delayed and scaled copies of its sound.
 3. `core/` holds what the rest of the project reads. `sections` lays the sections out along the form. `score_notes` places each event in its section and holds the score: one row per sounding tone, with its instrument, `frequency_hz`, `velocity`, `start_seconds` and `duration_seconds`. `ensemble`, `instrument_partials` and `instrument_effect_taps` hold each piece's instruments with their ranges, harmonics and effects.
 4. `note_partials` joins each tone to its instrument's harmonics, envelope and pan.
 5. `instrument_samples` expands each partial to one row per sample with `unnest(range(…))`, evaluates `sin(2π·f·t)` under its ADSR envelope, pans it with equal-power gains and sums it by instrument and `sample_index`.
@@ -322,7 +322,7 @@ Pieces, instruments and effects are plain YAML files, not dbt models: there's no
 - `make levels PIECE=<piece>` shows how loud each instrument is before its effects, and the mix after them, with a rough shape of each over time (`analyses/sound_levels.sql`).
 - `score_notes` is the score as a table, for any query you like.
 
-Each build replaces the render tables, so `make score` and `make levels` show the pieces the last build rendered: one piece, or every piece after `PIECE=all`. Both print through `scripts/show_analysis.py`, which reads `dbtrope.duckdb` read-only, so run them after a build rather than during one.
+Each build replaces the core and render tables, so `make score` and `make levels` show the pieces the last build rendered: one piece, or every piece after `PIECE=all`. Both print through `scripts/show_analysis.py`, which reads `dbtrope.duckdb` read-only, so run them after a build rather than during one.
 
 ## Trying out a sound
 
@@ -356,7 +356,10 @@ music/
   templates/           commented starting points for a piece, an instrument and an effect, and the audition phrase
 seeds/                 seed_<name>.csv: music theory reference tables
 models/
-  base/                theory tables from seeds; piece and instrument files read and flattened into rows
+  base/
+    files/             the Python models that read music/*.yml into JSON, one row per file
+    pieces/            each piece flattened into one table per part, with its instruments and effects resolved
+    lookups/           theory tables from seeds, and the list of effects
   intermediate/        int_{topic}__{transformation}: the steps that build the score
     effects/           one model per effect, each declaring its name and returning the same columns
   core/                what render/ and analyses read: sections, the ensemble, the score
@@ -383,4 +386,4 @@ docs/sql_style.md      how SQL is written here
 | Instrument folder | `instruments_dir` var | `music/instruments` |
 | Effect folder | `effects_dir` var | `music/effects` |
 
-Override vars per run: `dbt build --vars '{piece: nocturne, sample_rate: 44100}'`.
+The vars' defaults are in `vars.yml`, which dbt 1.12 and later read in place of a `vars:` block in `dbt_project.yml`. Override them per run: `dbt build --vars '{piece: nocturne, sample_rate: 44100}'`.

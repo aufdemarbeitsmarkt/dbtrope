@@ -19,11 +19,11 @@ named_effects as (
 -- a stored effect file holds one effect beside its description, like a piece's named effect
 stored_effects as (
     select
-        effects.named_effect,
+        effect_files.named_effect,
         effect.key as effect_name,
         effect.value as effect_settings
-    from {{ ref('effects') }} as effects,
-        json_each(effects.definition) as effect
+    from {{ ref('effect_files') }} as effect_files,
+        json_each(effect_files.definition) as effect
     where effect.key != 'description'
 ),
 

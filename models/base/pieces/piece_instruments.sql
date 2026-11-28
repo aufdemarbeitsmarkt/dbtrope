@@ -18,7 +18,7 @@ library as (
     select
         instrument_name,
         definition
-    from {{ ref('instruments') }}
+    from {{ ref('instrument_files') }}
 ),
 
 /*
