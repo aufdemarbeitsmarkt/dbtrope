@@ -6,7 +6,7 @@ Compose music with a dbt project. A piece is a YAML file, transformed into a sco
 
 ## Quick start
 
-Requires Python 3.10+.
+Requires Python 3.10+. With [uv](https://docs.astral.sh/uv/) installed, `make install` uses the version in `.python-version` (3.12, as CI does) and downloads it if needed. Without uv it uses `python3`; pick another with `make install PYTHON=python3.12`.
 
 ```sh
 make install   # create .venv and install dbt-duckdb

@@ -8,12 +8,22 @@ OUTPUT_DIR := output
 
 .PHONY: install parse check build test docs score levels audition require-instrument clean new-piece new-instrument new-effect
 
+# uv, when installed, builds .venv on the Python in .python-version, downloading it if needed.
+# Without uv, PYTHON must be 3.10 or newer: make install PYTHON=python3.12
+UV := $(shell command -v uv 2>/dev/null)
+
 install: $(VENV)/.installed
 
-$(VENV)/.installed: pyproject.toml
+$(VENV)/.installed: pyproject.toml .python-version
+ifdef UV
+	$(UV) venv --clear $(VENV)
+	$(UV) pip install --python $(BIN)/python -e .
+else
+	@$(PYTHON) -c 'import sys; sys.exit(sys.version_info < (3, 10) and "$(PYTHON) is Python " + sys.version.split()[0] + "; dbtrope needs 3.10 or newer. Install uv, or run make install PYTHON=python3.12")'
 	$(PYTHON) -m venv $(VENV)
 	$(BIN)/pip install --upgrade pip
 	$(BIN)/pip install -e .
+endif
 	touch $@
 
 # make build PIECE=nocturne (or PIECE=path/to/piece.yml) renders one piece, PIECE=all every piece in music/pieces/.
