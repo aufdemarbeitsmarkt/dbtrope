@@ -5,3 +5,16 @@ analyses:
       (piece_id, voice_id, event_index), with its bar, beat and note names
       spelled with sharps. Show one built piece with `make score
       PIECE=nocturne`, or every built piece with PIECE=all or no PIECE.
+  - name: sound_levels
+    description: >
+      How loud each part of a built piece is, one row per piece and signal
+      (piece_id, signal): each instrument's own sound before its effects,
+      then the mix as written to the WAV file. peak_db and rms_db are 20 ×
+      log10 of the peak and of the RMS over the whole piece, silence
+      included; crest_db is their difference, high for sparse, spiky sound
+      and lower with sustain or reverb. Instrument rows are measured before
+      the mix is normalised, so compare them with each other rather than
+      with the mix, which is in dBFS. shape draws each signal's loudest
+      sample in 60 equal slices of the piece, in dB below its own peak.
+      Show it with `make levels PIECE=nocturne`; `make audition` shows it
+      after every audition.

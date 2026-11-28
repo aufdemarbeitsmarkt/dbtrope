@@ -1,0 +1,43 @@
+# The phrase `make audition` plays, on whichever instrument and effects it's
+# given:
+#
+#     make audition INSTRUMENT=pluck
+#     make audition INSTRUMENT=pluck EFFECT=hall
+#
+# scripts/audition.py copies this file to target/auditions/, declaring the
+# instrument `sound` from INSTRUMENT and EFFECT, and builds the copy as a
+# piece. Each section is two bars and ends in a rest, long enough to hear
+# the release and any echoes or reverb fade. Edit it to change what every
+# audition plays.
+description: A test phrase for hearing one instrument and its effects.
+tempo: 120
+meter: 4/4
+key: {root: C, scale: major}
+instruments:
+  sound: {use: sine}    # replaced by INSTRUMENT and EFFECT
+sections:
+  # one held note: the attack, decay and sustain, then the release
+  long_note:
+    voices:
+      - {name: sound, instrument: sound, notes: [C4, r], beats: [w, w]}
+  # short notes: how each attack sounds, and echoes running into the next note
+  short_notes:
+    voices:
+      - {name: sound, instrument: sound, notes: [C4, C4, C4, C4, r], beats: [e, e, e, e, 6]}
+  # the same note from soft to loud
+  soft_to_loud:
+    voices:
+      - {name: sound, instrument: sound, notes: [C4, C4, C4, C4, r], beats: [q, q, q, q, w], velocities: [40, 70, 100, 127]}
+  # a scale, for how notes run together
+  scale:
+    voices:
+      - {name: sound, instrument: sound, octave: 4, degrees: [1, 2, 3, 4, 5, 6, 7, 8, r], beats: [e, e, e, e, e, e, e, e, w]}
+  # a chord, for how tones sound together
+  chord:
+    voices:
+      - {name: sound, instrument: sound, octave: 3, chords: [I, r], beats: [w, w]}
+  # one note across five octaves, for how the sound changes with pitch;
+  # notes outside the instrument's range warn but still play
+  registers:
+    voices:
+      - {name: sound, instrument: sound, notes: [C2, C3, C4, C5, C6, r], beats: [q, q, q, q, q, 3]}
