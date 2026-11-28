@@ -4,7 +4,7 @@ A dbt project that composes music. Pieces are YAML files in `music/pieces/`, tur
 
 ## Commands
 
-- `make install`: create `.venv` and install dbt-duckdb
+- `make install`: create `.venv` on the Python in `.python-version` (with uv; otherwise `PYTHON`, default `python3`, which must be 3.10+) and install dbt-duckdb
 - `make new-piece NAME=…`, `make new-instrument NAME=…`, `make new-effect NAME=…`: create `music/pieces/<name>.yml`, `music/instruments/<name>.yml` or `music/effects/<name>.yml` from `music/templates/`
 - `make check`: `dbt parse`, then check layer and naming rules (`scripts/check_layers.py`)
 - `make build PIECE=…`: `make check`, then `dbt build --vars '{piece: …}'`, rendering one piece by name or path to a `.yml` file, or every piece in `music/pieces/` with `PIECE=all`. `dbt build` and `dbt run` stop without the piece var (`macros/require_piece.sql`), so nothing renders every piece by accident
