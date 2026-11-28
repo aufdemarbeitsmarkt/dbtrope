@@ -84,7 +84,7 @@ from notes
 
 ### Window functions
 
-One 4-space indent, with `partition by` and `order by` on their own lines inside the parentheses.
+One 4-space indent, with `partition by` and `order by` on their own lines inside the parentheses, even when the window is the argument of another function. A single item stays on the keyword's line; with more than one, the keyword stands alone and each item takes its own line, indented once more. An item that is itself long, like a `hash()` of several columns, breaks across lines the same way.
 
 ```sql
 select
@@ -94,14 +94,25 @@ select
     duration_beats,
 
     sum(duration_beats) over (
-        partition by piece_id, voice_id
+        partition by
+            piece_id,
+            voice_id
         order by event_index
     ) as _cumulative_beats,
 
-    lead(midi_note) over (
-        partition by piece_id, voice_id
-        order by event_index
-    ) as next_midi_note
+    row_number() over (
+        partition by
+            piece_id,
+            voice_id
+        order by
+            hash(
+                improv_seed,
+                piece_id,
+                voice_id,
+                event_index
+            ),
+            event_index
+    ) as shuffled_index
 from motif_events
 ```
 
@@ -277,11 +288,11 @@ qualify row_number() over (
 
 ## Layers
 
-A model's layer is the first directory under `models/`. Pieces, stored instruments and stored effects aren't models: they are YAML files in `music/pieces/`, `music/instruments/` and `music/effects/`, which `base/piece_files`, `base/instruments` and `base/effects` read. `make check` enforces these rules from `target/manifest.json` using `scripts/check_layers.py`.
+A model's layer is the first directory under `models/`. Pieces, stored instruments and stored effects aren't models: they are YAML files in `music/pieces/`, `music/instruments/` and `music/effects/`, which the Python models in `base/files/` (`piece_files`, `instrument_files`, `effect_files`) read. `make check` enforces these rules from `target/manifest.json` using `scripts/check_layers.py`.
 
 | Layer | Holds | May read |
 |---|---|---|
-| `base/` | Theory tables from seeds; piece and instrument files read and flattened into rows | base, seeds |
+| `base/` | In `files/`, the YAML files read into JSON; in `pieces/`, each piece flattened into tables; in `lookups/`, theory tables from seeds and the list of effects | base, seeds |
 | `intermediate/` | The steps that build the score: improvisation, pitch, sequencing; in `effects/`, one model per effect's taps | base, intermediate, seeds |
 | `core/` | The objects the rest of the project reads: sections, the ensemble, the score | base, intermediate, core, seeds |
 | `render/` | Partials, samples, effects, WAV and MIDI output | core, render |
@@ -290,7 +301,7 @@ Analyses read only `core/` and `render/`.
 
 - A model belongs in `core/` when something outside the chain that builds it reads it: a render model, an analysis, or someone browsing the project. Name it for the thing itself (`sections`, `score_notes`), not for what was done to it.
 - A model belongs in `intermediate/` when it only exists to feed the next step. If a render model or analysis needs one, that is a sign it should move to `core/`, or that what it needs belongs on a `core/` model.
-- A table built from seeds alone, with nothing piece-specific, goes in `base/`.
+- Within `base/`, a model goes in the subdirectory for what it reads: `files/` for the Python models that read YAML files (and nothing else, because DuckDB has no YAML reader), `pieces/` for a model built from a piece's files, `lookups/` for a table built from seeds or dbt's graph alone, with nothing piece-specific.
 
 ## Documenting models and other resources
 
@@ -298,7 +309,8 @@ Every directory of dbt resources is documented in one YAML file, named for the d
 
 | File | Documents |
 |---|---|
-| `models/base/_base.yml`, `models/intermediate/_intermediate.yml`, `models/core/_core.yml`, `models/render/_render.yml` | that layer's models, unit tests and exposures |
+| `models/intermediate/_intermediate.yml`, `models/core/_core.yml`, `models/render/_render.yml` | that layer's models, unit tests and exposures |
+| `models/base/files/_files.yml`, `models/base/pieces/_pieces.yml`, `models/base/lookups/_lookups.yml`, `models/intermediate/effects/_effects.yml` | the models and unit tests in that subdirectory of a layer |
 | `seeds/_seeds.yml` | seeds |
 | `macros/_macros.yml` | macros |
 | `analyses/_analyses.yml` | analyses |

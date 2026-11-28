@@ -3,7 +3,7 @@ VENV   ?= .venv
 BIN    := $(VENV)/bin
 DBT    := $(BIN)/dbt
 TARGET ?= dev
-# where render_wav writes, as the output_dir var in dbt_project.yml sets it
+# where render_wav writes, as the output_dir var in vars.yml sets it
 OUTPUT_DIR := output
 
 .PHONY: install parse check build test docs score levels audition require-instrument clean new-piece new-instrument new-effect

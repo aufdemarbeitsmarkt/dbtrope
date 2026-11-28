@@ -12,10 +12,10 @@ and `output/<piece>.mid`.
   description, tempo, key and the whole file as JSON in `score`.
   `piece_files` shows which files were read; the build renders what the
   piece var names (`--vars '{piece: nocturne}'`, or `all`).
-- **Instruments** are rows of `instruments`, one per file in
+- **Instruments** are rows of `instrument_files`, one per file in
   `music/instruments/`. `piece_instruments` shows which instruments each piece
   uses and how each was resolved.
-- **Stored effects** are rows of `effects`, one per file in `music/effects/`.
+- **Stored effects** are rows of `effect_files`, one per file in `music/effects/`.
   `piece_instrument_effects` shows each instrument's effects, and which
   named effect each started from.
 - **The score** is `score_notes`: one row per sounding note,
@@ -30,11 +30,11 @@ and `output/<piece>.mid`.
 
 | Layer | Holds |
 |---|---|
-| `base/` | Theory tables from seeds; piece and instrument files read and flattened into rows |
+| `base/` | In `files/`, the piece, instrument and effect YAML files read into JSON; in `pieces/`, each piece flattened into tables with its instruments and effects resolved; in `lookups/`, theory tables from seeds and the list of effects |
 | `intermediate/` | The steps that build the score (improvisation, pitch and sequencing), and in `effects/`, one model per effect's taps |
 | `core/` | What render and analyses read: sections, the ensemble and the score |
 | `render/` | Partials, per-instrument samples, effects, the mix, WAV and MIDI |
 
 The lineage graph runs left to right through these layers, from
-`piece_files` and `instruments` to `render_wav` and `render_midi`.
+the models in `base/files/` to `render_wav` and `render_midi`.
 {% enddocs %}

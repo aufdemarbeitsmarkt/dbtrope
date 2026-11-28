@@ -1,0 +1,66 @@
+# Every model in base/files/: the Python models that read the piece, instrument
+# and effect YAML files into JSON, one row per file. Models are in lineage order.
+
+models:
+  - name: piece_files
+    description: >
+      The piece files the build reads, one row per piece_id, with each
+      file's YAML as JSON. The piece var chooses them: a piece name
+      (nocturne), a path to a .yml file anywhere, or all for every .yml in
+      the pieces_dir var (music/pieces/). dbt build stops if it isn't given. A piece's id is its
+      file name.
+    config:
+      pieces_dir: "{{ var('pieces_dir') }}"
+      piece: "{{ var('piece') or '' }}"
+    columns:
+      - name: piece_id
+        description: The file's name without .yml.
+        data_tests: [unique, not_null]
+      - name: file_path
+        description: Where the file was read from, relative to the directory dbt runs in.
+        data_tests: [not_null]
+      - name: score
+        description: The file's YAML as JSON.
+        data_tests: [not_null]
+
+  - name: instrument_files
+    description: >
+      The stored instrument library, one row per instrument_name: every
+      .yml in the instruments_dir var (music/instruments/), with its YAML as
+      JSON. An instrument's name is its file name. Every build reads the
+      whole library, whichever pieces it renders.
+    config:
+      instruments_dir: "{{ var('instruments_dir') }}"
+    columns:
+      - name: instrument_name
+        description: "The file's name without .yml, which pieces use in instrument: and use:."
+        data_tests: [unique, not_null]
+      - name: file_path
+        description: Where the file was read from, relative to the directory dbt runs in.
+        data_tests: [not_null]
+      - name: definition
+        description: The instrument's YAML as JSON.
+
+  - name: effect_files
+    description: >
+      The stored effect library, one row per named_effect: every .yml in the
+      effects_dir var (music/effects/), with its YAML as JSON. A file holds one
+      effect beside an optional description, as reverb: {seconds: 2.5}, and
+      its name is the name an instrument's effect gives in use:. Every build
+      reads the whole library, whichever pieces it renders.
+    config:
+      effects_dir: "{{ var('effects_dir') }}"
+    data_tests:
+      # one effect per file, so use: names exactly one
+      - expression_is_true:
+          arguments:
+            expression: "len(list_filter(json_keys(definition), lambda k: k != 'description')) = 1"
+    columns:
+      - name: named_effect
+        description: "The file's name without .yml, which instruments give in use:."
+        data_tests: [unique, not_null]
+      - name: file_path
+        description: Where the file was read from, relative to the directory dbt runs in.
+        data_tests: [not_null]
+      - name: definition
+        description: The effect's YAML as JSON.

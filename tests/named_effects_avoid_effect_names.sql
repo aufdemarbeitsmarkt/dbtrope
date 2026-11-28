@@ -14,7 +14,7 @@ named_effects as (
     select
         'music/effects/' as piece_id,
         named_effect
-    from {{ ref('effects') }}
+    from {{ ref('effect_files') }}
 )
 
 -- delay: {use: delay} would read as the effect itself, so its names are reserved
