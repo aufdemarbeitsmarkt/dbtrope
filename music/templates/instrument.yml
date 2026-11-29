@@ -15,12 +15,13 @@ partials:
   ratios:     [1, 2, 3]
   amplitudes: [1, 0.4, 0.2]
 # Either list can be a rule instead of written out:
-#   ratios: {harmonics: all, count: 8}   the first 8 whole-number multiples
-#   ratios: {harmonics: odd, count: 8}   the first 8 odd ones: 1, 3, 5 … 15
-#   amplitudes: {rolloff: 1}             each 1 / ratio: a sawtooth with all
-#                                        harmonics, a square with odd ones
-#   amplitudes: {rolloff: 2}             each 1 / ratio^2: a triangle with odd ones
-# A ratios rule can leave out count: when amplitudes is written out.
+#   ratios: range(1, 9)        1, 2, 3 … 8: up to but not including 9, as in Python
+#   ratios: range(1, 16, 2)    1, 3, 5 … 15: the odd harmonics
+#   amplitudes: rolloff(1)     each 1 / ratio: a sawtooth with every harmonic,
+#                              a square with the odd ones
+#   amplitudes: rolloff(2)     each 1 / ratio^2: a triangle with the odd ones
+# rolloff() gives one amplitude per ratio, so it always matches their length.
+# The README lists every generator.
 # Attack, decay and release in seconds; sustain is a level from 0 to 1.
 # The release starts when the note's written length ends.
 adsr: {a: 0.01, d: 0.2, s: 0.6, r: 0.3}
