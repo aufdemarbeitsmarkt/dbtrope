@@ -228,7 +228,9 @@ An instrument is a set of harmonics and an envelope. Store one as a YAML file in
 ```yaml
 # music/instruments/soft_pad.yml
 description: A warm pad with a slow attack and a long release, for chords.
-partials: [[1, 0.5], [2, 0.25], [3, 0.12]]   # [frequency ratio, amplitude]
+partials:
+  ratios:     [1, 2, 3]                      # multiples of the note's frequency
+  amplitudes: [0.5, 0.25, 0.12]              # each one's level
 adsr: {a: 0.2, d: 0.1, s: 0.7, r: 0.4}       # seconds, seconds, level, seconds
 range: [C2, C6]                              # optional
 pan: 0                                       # -1 left to 1 right
@@ -247,7 +249,7 @@ A voice names its instrument with `instrument:`. The name is looked up in this o
 instruments:
   soft: {use: soft_pad, pan: -0.3, adsr: {r: 0.8}}   # stored, two settings changed
   bell:                                              # inline, this piece only
-    partials: [[1, 0.6], [2.76, 0.3], [5.4, 0.1]]
+    partials: {ratios: [1, 2.76, 5.4], amplitudes: [0.6, 0.3, 0.1]}
     adsr: {a: 0.005, d: 0.4, s: 0, r: 0.8}
     pan: 0.3
 voices:
@@ -256,7 +258,7 @@ voices:
   - {name: bass, instrument: warm_bass, velocity: 85, …}   # stored, not declared
 ```
 
-- **partials**: each harmonic's frequency as a multiple of the note's, and its level relative to the others. Levels are rescaled to sum to 1, so instruments are equally loud however many partials they have. Partials at or above half the sample rate are dropped.
+- **partials**: two lists of the same length, paired by position. `ratios` holds each harmonic's frequency as a multiple of the note's, and `amplitudes` its level relative to the others. Levels are rescaled to sum to 1, so instruments are equally loud however many partials they have. Partials at or above half the sample rate are dropped. Lists of different lengths fail a test on `piece_instrument_partials`, and the older `[[ratio, amplitude], …]` pairs fail one on `piece_instruments`; both name the instrument. A piece can change one list and keep the other: `{use: pluck, partials: {amplitudes: [1, 0.2, 0.1, 0.05]}}`.
 - **adsr**: attack, decay and release in seconds, sustain as a level from 0 to 1. The release starts when the note's written length ends, so notes ring on for `r` seconds.
 - **range**: a note outside it makes the build warn but still plays.
 - **velocity** (voice): 0 to 127, default 100. `velocities: [110, 80, 90, 80]` sets it note by note, repeating like `beats`.

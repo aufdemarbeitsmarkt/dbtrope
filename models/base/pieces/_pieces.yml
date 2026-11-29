@@ -316,8 +316,21 @@ models:
                 expression: "= true"
       - name: partials
         description: >
-          The instrument's harmonics as a JSON list of [frequency ratio,
-          amplitude] pairs. [1, 1] is the fundamental at full level.
+          The instrument's harmonics as a JSON object of two lists of the
+          same length, paired by position: ratios, each harmonic's frequency
+          as a multiple of the note's, and amplitudes, each one's level.
+          {ratios: [1], amplitudes: [1]}, the fundamental alone, when the
+          instrument doesn't set it.
+      - name: has_partial_lists
+        description: >
+          False when partials isn't written as ratios and amplitudes lists,
+          such as the older [[ratio, amplitude], …] pairs. The failing rows
+          name the piece and the instrument.
+        data_tests:
+          - expression_is_true:
+              name: partials_are_written_as_two_lists
+              arguments:
+                expression: "= true"
       - name: attack_seconds
         description: Time to rise from silence to full level.
         data_tests:
@@ -366,30 +379,37 @@ models:
   - name: piece_instrument_partials
     description: >
       The harmonics of each piece's instruments, one row per piece_id,
-      instrument_name and partial_index.
+      instrument_name and partial_index, pairing the instrument's ratios
+      and amplitudes lists by position.
     data_tests:
       - unique_combination_of_columns:
           arguments:
             combination_of_columns: [piece_id, instrument_name, partial_index]
+      - expression_is_true:
+          name: partial_lists_are_the_same_length
+          description: >
+            Fails for each partial missing its ratio or its amplitude: the
+            instrument's two lists differ in length, or one holds an empty
+            value. The failing rows name the piece and the instrument.
+          arguments:
+            expression: "frequency_ratio is not null and partial_amplitude is not null"
     columns:
       - name: piece_id
         data_tests: [not_null]
       - name: instrument_name
         data_tests: [not_null]
       - name: partial_index
-        description: The partial's position in the instrument's partials list, from 1.
+        description: The partial's position in the instrument's ratios and amplitudes lists, from 1.
         data_tests: [not_null]
       - name: frequency_ratio
         description: The partial's frequency as a multiple of the note's; 1 is the fundamental.
         data_tests:
-          - not_null
           - expression_is_true:
               arguments:
                 expression: "> 0"
       - name: partial_amplitude
         description: The partial's level relative to the instrument's other partials.
         data_tests:
-          - not_null
           - expression_is_true:
               arguments:
                 expression: ">= 0"
@@ -515,7 +535,7 @@ unit_tests:
         rows: |
           select
               'p' as piece_id,
-              '{"instruments": {"soft": {"use": "pad", "pan": -0.3, "adsr": {"r": 0.8}}, "bell": {"partials": [[1, 1], [2.76, 0.3]]}}}'::json as score
+              '{"instruments": {"soft": {"use": "pad", "pan": -0.3, "adsr": {"r": 0.8}}, "bell": {"partials": {"ratios": [1, 2.76], "amplitudes": [1, 0.3]}}}}'::json as score
       - input: ref('piece_voices')
         rows:
           - {piece_id: p, instrument_name: soft}
@@ -527,7 +547,7 @@ unit_tests:
         rows: |
           select
               'pad' as instrument_name,
-              '{"partials": [[1, 0.5]], "adsr": {"a": 0.2, "d": 0.1, "s": 0.7, "r": 0.4}, "pan": 0, "range": ["C2", "C6"]}'::json as definition
+              '{"partials": {"ratios": [1], "amplitudes": [0.5]}, "adsr": {"a": 0.2, "d": 0.1, "s": 0.7, "r": 0.4}, "pan": 0, "range": ["C2", "C6"]}'::json as definition
     expect:
       rows:
         # soft starts from pad and changes only pan and the release
@@ -536,6 +556,53 @@ unit_tests:
         - {instrument_name: bell, instrument_source: inline, library_instrument_name: null, is_resolved: true, attack_seconds: 0.01, sustain_level: 1, release_seconds: 0.05, pan: 0, lowest_note_name: null}
         - {instrument_name: pad, instrument_source: library, library_instrument_name: pad, is_resolved: true, attack_seconds: 0.2, sustain_level: 0.7, release_seconds: 0.4, pan: 0, lowest_note_name: C2}
         - {instrument_name: missing, instrument_source: library, library_instrument_name: missing, is_resolved: false, attack_seconds: 0.01, sustain_level: 1, release_seconds: 0.05, pan: 0, lowest_note_name: null}
+
+  - name: partials_override_one_list_and_reject_pairs
+    model: piece_instruments
+    given:
+      - input: ref('pieces')
+        format: sql
+        rows: |
+          select
+              'p' as piece_id,
+              '{"instruments": {"darker": {"use": "organ", "partials": {"amplitudes": [1, 0.1]}}, "old": {"partials": [[1, 1], [2, 0.5]]}, "plain": {"pan": 0.5}}}'::json as score
+      - input: ref('piece_voices')
+        rows:
+          - {piece_id: p, instrument_name: darker}
+      - input: ref('instrument_files')
+        format: sql
+        rows: |
+          select
+              'organ' as instrument_name,
+              '{"partials": {"ratios": [1, 2], "amplitudes": [1, 0.5]}}'::json as definition
+    expect:
+      rows:
+        # darker keeps organ's ratios and changes only the amplitudes
+        - {instrument_name: darker, partials: '{"ratios":[1,2],"amplitudes":[1,0.1]}', has_partial_lists: true}
+        # pairs are no longer read
+        - {instrument_name: old, partials: '[[1,1],[2,0.5]]', has_partial_lists: false}
+        # no partials: the fundamental alone
+        - {instrument_name: plain, partials: '{"ratios": [1], "amplitudes": [1]}', has_partial_lists: true}
+
+  - name: partial_lists_pair_by_position
+    model: piece_instrument_partials
+    given:
+      - input: ref('piece_instruments')
+        format: sql
+        rows: |
+          select * from (values
+              ('p', 'glass', '{"ratios": [1, 2.76, 5.4], "amplitudes": [1, 0.4, 0.2]}'::json),
+              -- one amplitude short: the third partial has no amplitude
+              ('p', 'short', '{"ratios": [1, 2, 3], "amplitudes": [1, 0.5]}'::json)
+          ) as instruments (piece_id, instrument_name, partials)
+    expect:
+      rows:
+        - {instrument_name: glass, partial_index: 1, frequency_ratio: 1, partial_amplitude: 1}
+        - {instrument_name: glass, partial_index: 2, frequency_ratio: 2.76, partial_amplitude: 0.4}
+        - {instrument_name: glass, partial_index: 3, frequency_ratio: 5.4, partial_amplitude: 0.2}
+        - {instrument_name: short, partial_index: 1, frequency_ratio: 1, partial_amplitude: 1}
+        - {instrument_name: short, partial_index: 2, frequency_ratio: 2, partial_amplitude: 0.5}
+        - {instrument_name: short, partial_index: 3, frequency_ratio: 3, partial_amplitude: null}
 
   - name: named_effects_come_from_the_piece_then_effects_dir
     model: piece_instrument_effects

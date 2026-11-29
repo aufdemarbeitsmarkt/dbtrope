@@ -7,10 +7,13 @@
 # from it with `use: my_instrument`.
 # --- end of template header ---
 description: Describe the instrument's sound here.
-# Harmonics as [frequency ratio, amplitude]. Ratio 1 is the note itself;
-# whole numbers sound harmonic, others (2.76, 5.4) sound bell-like.
-# Amplitudes are relative and rescaled to sum to 1.
-partials: [[1, 1], [2, 0.4], [3, 0.2]]
+# Harmonics as two lists of the same length, paired by position.
+# ratios: each harmonic's frequency as a multiple of the note's. 1 is the
+# note itself; whole numbers sound harmonic, others (2.76, 5.4) bell-like.
+# amplitudes: each harmonic's level, relative and rescaled to sum to 1.
+partials:
+  ratios:     [1, 2, 3]
+  amplitudes: [1, 0.4, 0.2]
 # Attack, decay and release in seconds; sustain is a level from 0 to 1.
 # The release starts when the note's written length ends.
 adsr: {a: 0.01, d: 0.2, s: 0.6, r: 0.3}

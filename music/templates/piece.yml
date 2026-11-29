@@ -30,7 +30,9 @@ instruments:
       delay: {seconds: 0.375, feedback: 0.35, repeats: 3}  # echoes; seconds between them
   # an instrument defined only for this piece
   organ:
-    partials: [[1, 1], [2, 0.5], [3, 0.25], [4, 0.12]]   # [frequency ratio, amplitude]
+    partials:
+      ratios:     [1, 2, 3, 4]                           # multiples of the note's frequency
+      amplitudes: [1, 0.5, 0.25, 0.12]                   # each one's level
     adsr: {a: 0.02, d: 0.1, s: 0.8, r: 0.3}              # seconds, seconds, level, seconds
     range: [C2, C6]
     pan: -0.2

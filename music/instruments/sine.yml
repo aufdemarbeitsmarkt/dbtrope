@@ -1,3 +1,5 @@
 description: A pure sine wave with short fades. Voices without an instrument play this.
-partials: [[1, 1]]
+partials:
+  ratios:     [1]
+  amplitudes: [1]
 adsr: {a: 0.01, d: 0, s: 1, r: 0.05}
