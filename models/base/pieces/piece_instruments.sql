@@ -90,11 +90,12 @@ select
     library_instrument_name,
     is_resolved,
     coalesce(settings -> 'partials', '{"ratios": [1], "amplitudes": [1]}'::json) as partials,
+    -- each list written out, or as a rule (an object) that base/pieces/piece_instrument_partials expands
     (
         (settings -> 'partials') is null
         or coalesce(
-            json_type(settings -> 'partials' -> 'ratios') = 'ARRAY'
-            and json_type(settings -> 'partials' -> 'amplitudes') = 'ARRAY',
+            json_type(settings -> 'partials' -> 'ratios') in ('ARRAY', 'OBJECT')
+            and json_type(settings -> 'partials' -> 'amplitudes') in ('ARRAY', 'OBJECT'),
             false
         )
     ) as has_partial_lists,

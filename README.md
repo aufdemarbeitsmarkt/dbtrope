@@ -236,7 +236,7 @@ range: [C2, C6]                              # optional
 pan: 0                                       # -1 left to 1 right
 ```
 
-The library has `sine` (the default for voices without an instrument), `pluck`, `glass` (an inharmonic bell with a little reverb), `soft_pad` and `warm_bass`.
+The library has `sine` (the default for voices without an instrument), `pluck`, `glass` (an inharmonic bell with a little reverb), `reed` (odd harmonics only, written as rules), `soft_pad` and `warm_bass`.
 
 A voice names its instrument with `instrument:`. The name is looked up in this order:
 
@@ -259,6 +259,15 @@ voices:
 ```
 
 - **partials**: two lists of the same length, paired by position. `ratios` holds each harmonic's frequency as a multiple of the note's, and `amplitudes` its level relative to the others. Levels are rescaled to sum to 1, so instruments are equally loud however many partials they have. Partials at or above half the sample rate are dropped. Lists of different lengths fail a test on `piece_instrument_partials`, and the older `[[ratio, amplitude], …]` pairs fail one on `piece_instruments`; both name the instrument. A piece can change one list and keep the other: `{use: pluck, partials: {amplitudes: [1, 0.2, 0.1, 0.05]}}`.
+- **partials as rules**: either list can be written as a rule instead, as `music/instruments/reed.yml` does:
+
+  ```yaml
+  partials:
+    ratios:     {harmonics: odd, count: 8}   # 1, 3, 5 … 15; or harmonics: all for 1, 2, 3 … 8
+    amplitudes: {rolloff: 1.5}               # each 1 / ratio^1.5
+  ```
+
+  The classic waveforms are rules: a sawtooth is `{harmonics: all}` with `{rolloff: 1}`, a square `{harmonics: odd}` with `{rolloff: 1}`, a triangle `{harmonics: odd}` with `{rolloff: 2}`. A ratios rule takes its length from `count:`, or from a written amplitudes list if `count:` is left out. A rule missing a setting fails the same test as lists of different lengths.
 - **adsr**: attack, decay and release in seconds, sustain as a level from 0 to 1. The release starts when the note's written length ends, so notes ring on for `r` seconds.
 - **range**: a note outside it makes the build warn but still plays.
 - **velocity** (voice): 0 to 127, default 100. `velocities: [110, 80, 90, 80]` sets it note by note, repeating like `beats`.

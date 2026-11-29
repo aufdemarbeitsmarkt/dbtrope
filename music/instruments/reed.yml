@@ -1,0 +1,7 @@
+description: A hollow reed tone from odd harmonics only, like a clarinet's low register, for melodies.
+partials:
+  ratios:     {harmonics: odd, count: 8}   # 1, 3, 5 … 15
+  amplitudes: {rolloff: 1.5}               # each 1 / ratio^1.5
+adsr: {a: 0.04, d: 0.1, s: 0.8, r: 0.12}
+range: [E3, C7]
+pan: 0
