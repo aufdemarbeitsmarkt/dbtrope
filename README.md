@@ -270,10 +270,26 @@ voices:
   | Generator | Writes | Length |
   |---|---|---|
   | `range(start, stop, step)` | `start`, `start + step`, … up to but not including `stop`, as in Python and DuckDB; `step` defaults to 1 | from its numbers |
-  | `fibonacci(n)` | 1, 1, 2, 3, 5, … | `n` |
+  | `fibonacci(n)` | 1, 1, 2, 3, 5, … | `n`, or the other list's with `fibonacci()` |
   | `rolloff(k)` | 1 / ratio<sup>k</sup> for each ratio; amplitudes only | the ratios' |
 
-  The classic waveforms are rules: a sawtooth is `range(1, 17)` with `rolloff(1)`, a square `range(1, 16, 2)` with `rolloff(1)`, a triangle `range(1, 16, 2)` with `rolloff(2)`. An unknown generator, the wrong number of arguments or a rule that writes nothing fails the same test as lists of different lengths. Inside `{…}` on one line, quote a rule (`{ratios: "range(1, 16, 2)"}`), since YAML splits it at the commas otherwise. Generators are in `macros/list_generators.sql`; adding one takes a line or two there.
+  A generator can be followed by transforms, each after a `|`, as with a Jinja filter or a Unix pipe. They run left to right, up to four of them:
+
+  ```yaml
+  partials:
+    ratios:     range(1, 9)
+    amplitudes: fibonacci() | reverse | normalize   # 21, 13, 8 … 1, 1, then divided by 21
+  ```
+
+  | Transform | Does |
+  |---|---|
+  | `reverse` | reverses the list |
+  | `normalize` | divides by the largest value, so the list peaks at 1 |
+  | `reciprocal` | 1 / each value |
+
+  Amplitudes are rescaled to sum to 1 anyway, so `normalize` changes how the numbers read, not how the instrument sounds.
+
+  The classic waveforms are rules: a sawtooth is `range(1, 17)` with `rolloff(1)`, a square `range(1, 16, 2)` with `rolloff(1)`, a triangle `range(1, 16, 2)` with `rolloff(2)`. An unknown generator or transform, the wrong arguments or a rule that writes nothing fails the same test as lists of different lengths. Inside `{…}` on one line, quote a rule (`{ratios: "range(1, 16, 2)"}`), since YAML splits it at the commas otherwise. Generators and transforms are in `macros/list_generators.sql`; adding one takes a line or two there.
 - **adsr**: attack, decay and release in seconds, sustain as a level from 0 to 1. The release starts when the note's written length ends, so notes ring on for `r` seconds.
 - **range**: a note outside it makes the build warn but still plays.
 - **velocity** (voice): 0 to 127, default 100. `velocities: [110, 80, 90, 80]` sets it note by note, repeating like `beats`.

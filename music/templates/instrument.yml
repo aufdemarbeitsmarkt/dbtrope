@@ -21,6 +21,7 @@ partials:
 #                              a square with the odd ones
 #   amplitudes: rolloff(2)     each 1 / ratio^2: a triangle with the odd ones
 # rolloff() gives one amplitude per ratio, so it always matches their length.
+# Transforms follow a |, such as fibonacci() | reverse | normalize.
 # The README lists every generator.
 # Attack, decay and release in seconds; sustain is a level from 0 to 1.
 # The release starts when the note's written length ends.
