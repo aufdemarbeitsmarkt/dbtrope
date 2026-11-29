@@ -320,17 +320,17 @@ models:
           same length, paired by position: ratios, each harmonic's frequency
           as a multiple of the note's, and amplitudes, each one's level.
           Either list can be a rule instead, a string such as
-          range(1, 16, 2) or rolloff(1.5), which piece_instrument_partials
-          expands with the generators in macros/list_generators.sql. {ratios: [1], amplitudes: [1]},
+          range(1, 16, 2) or fibonacci() | reverse, which
+          piece_instrument_partials expands with the generators and
+          transforms in macros/list_generators.sql. {ratios: [1], amplitudes: [1]},
           the fundamental alone, when the instrument doesn't set it.
       - name: has_partial_lists
         description: >
           False when partials doesn't have ratios and amplitudes, each a
-          list or a rule shaped like name(1, 2, …): the older
-          [[ratio, amplitude], …] pairs, or a rule YAML split at its commas
-          because it wasn't quoted inside {…}. The failing rows name the
-          piece and the instrument and show its partials. A rule with an
-          unknown name fails every_partial_has_a_ratio_and_amplitude on
+          list or a rule (a string), such as the older
+          [[ratio, amplitude], …] pairs. The failing rows name the piece and
+          the instrument and show its partials. A rule that can't be read
+          fails every_partial_has_a_ratio_and_amplitude on
           piece_instrument_partials instead.
         data_tests:
           - expression_is_true:
@@ -386,10 +386,12 @@ models:
     description: >
       The harmonics of each piece's instruments, one row per piece_id,
       instrument_name and partial_index, pairing the instrument's ratios
-      and amplitudes lists by position. A list written as a rule, such as
-      range(1, 16, 2), is expanded first by the generators in
-      macros/list_generators.sql. A rule with no length of its own, such
-      as rolloff(k), takes the other list's.
+      and amplitudes lists by position. A list written as a rule is
+      expanded first: a generator such as range(1, 16, 2), then up to four
+      transforms such as | reverse, from macros/list_generators.sql. A
+      generator with no length of its own, such as rolloff(k), takes the
+      other list's. Ratios are expanded before amplitudes, so an amplitudes
+      rule can read them.
     data_tests:
       - unique_combination_of_columns:
           arguments:
@@ -399,9 +401,11 @@ models:
           description: >
             Fails for each partial missing its ratio or its amplitude: the
             instrument's two lists differ in length, one holds an empty
-            value, or a rule is unknown, has the wrong number of arguments
-            or writes nothing, such as range(1, 16, 0). The failing rows
-            name the piece and the instrument.
+            value, or a rule can't be read: an unknown generator or
+            transform, the wrong arguments, more than five steps, a step
+            YAML split at its commas, or a rule that writes nothing, such as
+            range(1, 16, 0). The failing rows name the piece and the
+            instrument.
           arguments:
             expression: "frequency_ratio is not null and partial_amplitude is not null"
     columns:
@@ -596,8 +600,8 @@ unit_tests:
         - {instrument_name: plain, partials: '{"ratios": [1], "amplitudes": [1]}', has_partial_lists: true}
         # either list can be a rule
         - {instrument_name: hollow, partials: '{"ratios":"range(1, 10, 2)","amplitudes":"rolloff(2)"}', has_partial_lists: true}
-        # what YAML leaves of {ratios: range(1, 16, 2)} unquoted
-        - {instrument_name: split, partials: '{"ratios":"range(1","amplitudes":[1]}', has_partial_lists: false}
+        # a rule is any string here; piece_instrument_partials reads it
+        - {instrument_name: split, partials: '{"ratios":"range(1","amplitudes":[1]}', has_partial_lists: true}
 
   - name: partial_lists_pair_by_position_or_come_from_rules
     model: piece_instrument_partials
@@ -621,7 +625,17 @@ unit_tests:
               ('p', 'unset', '{"ratios": "range(1, 16, 0)", "amplitudes": "rolloff(1)"}'::json),
               -- an unknown generator, and rolloff with nothing to read
               ('p', 'typo', '{"ratios": "rnage(1, 4)", "amplitudes": [1]}'::json),
-              ('p', 'circular', '{"ratios": "rolloff(1)", "amplitudes": "rolloff(1)"}'::json)
+              ('p', 'circular', '{"ratios": "rolloff(1)", "amplitudes": "rolloff(1)"}'::json),
+              -- what YAML leaves of {ratios: range(1, 16, 2)} unquoted
+              ('p', 'split', '{"ratios": "range(1", "amplitudes": [1]}'::json),
+              -- a bad number
+              ('p', 'bad_number', '{"ratios": "range(1, x, 2)", "amplitudes": [1, 1, 1]}'::json),
+              -- fibonacci() takes the ratios' length; reversed, then peaking at 1
+              ('p', 'falling', '{"ratios": "range(1, 5)", "amplitudes": "fibonacci() | reverse | normalize"}'::json),
+              -- 1 / ratio, the long way round
+              ('p', 'chained', '{"ratios": "range(2, 4)", "amplitudes": "range(2, 4) | reciprocal"}'::json),
+              -- an unknown transform, and one given an argument
+              ('p', 'bad_transform', '{"ratios": "range(1, 3) | shuffle", "amplitudes": "rolloff(1) | reverse(2)"}'::json)
           ) as instruments (piece_id, instrument_name, partials)
     expect:
       rows:
@@ -646,6 +660,17 @@ unit_tests:
         - {instrument_name: unset, partial_index: 1, frequency_ratio: null, partial_amplitude: null}
         - {instrument_name: typo, partial_index: 1, frequency_ratio: null, partial_amplitude: 1}
         - {instrument_name: circular, partial_index: 1, frequency_ratio: null, partial_amplitude: null}
+        - {instrument_name: split, partial_index: 1, frequency_ratio: null, partial_amplitude: 1}
+        - {instrument_name: bad_number, partial_index: 1, frequency_ratio: null, partial_amplitude: 1}
+        - {instrument_name: bad_number, partial_index: 2, frequency_ratio: null, partial_amplitude: 1}
+        - {instrument_name: bad_number, partial_index: 3, frequency_ratio: null, partial_amplitude: 1}
+        - {instrument_name: falling, partial_index: 1, frequency_ratio: 1, partial_amplitude: 1}
+        - {instrument_name: falling, partial_index: 2, frequency_ratio: 2, partial_amplitude: 0.6666666666666666}
+        - {instrument_name: falling, partial_index: 3, frequency_ratio: 3, partial_amplitude: 0.3333333333333333}
+        - {instrument_name: falling, partial_index: 4, frequency_ratio: 4, partial_amplitude: 0.3333333333333333}
+        - {instrument_name: chained, partial_index: 1, frequency_ratio: 2, partial_amplitude: 0.5}
+        - {instrument_name: chained, partial_index: 2, frequency_ratio: 3, partial_amplitude: 0.3333333333333333}
+        - {instrument_name: bad_transform, partial_index: 1, frequency_ratio: null, partial_amplitude: null}
 
   - name: named_effects_come_from_the_piece_then_effects_dir
     model: piece_instrument_effects

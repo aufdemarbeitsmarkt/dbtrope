@@ -18,27 +18,38 @@ macros:
       it. Empty while dbt parses, since the graph is only filled in when dbt
       executes.
 
-  - name: list_generator
+  - name: list_rule_steps
     description: >
-      Reads a list written as a rule, a JSON string shaped like
-      name(1, 2, …), into a struct of its generator_name and its arguments
-      as doubles; null for anything else, such as a written list. An
-      argument that isn't a number makes arguments null. The generators
-      themselves are in list_generator_length and list_generator_value.
+      Reads a list written as a rule, a JSON string such as
+      fibonacci() | reverse | normalize, into its steps: a list of structs of
+      step_name and arguments, as doubles. The first step is a generator
+      (generator_length, generated_list) and any others are transforms
+      (transformed_list). A step that isn't shaped like name or name(1, 2, …)
+      has a null step_name, and an argument that isn't a number is null;
+      either makes the list null. Null for anything but a string, such as
+      a written list.
 
-  - name: list_generator_length
+  - name: generator_length
     description: >
-      How many values a rule from list_generator writes, from its
-      arguments: range(start, stop, step) as many as Python's range would,
-      fibonacci(n) n. Null for a rule such as rolloff(k) that has no length
-      of its own and takes the length of the list it is paired with. To add
-      a generator, give it a `when` here if it sets its own length, one in
-      list_generator_value, and a row in the README's table of generators.
+      How many values a rule's first step writes, from its arguments:
+      range(start, stop, step) as many as Python's range would,
+      fibonacci(n) n. Null for a generator with no length of its own, such
+      as rolloff(k) or fibonacci(), which takes the length of the list it is
+      paired with. To add a generator, give it a `when` here if it can set
+      its own length, one in generated_list, and a row in the README's table
+      of generators.
 
-  - name: list_generator_value
+  - name: generated_list
     description: >
-      The value a rule from list_generator writes at a position, counting
-      from 1, or null when the generator is unknown or has the wrong number
-      of arguments. paired_value is the paired list's value at the same
-      position, which a generator such as rolloff(k), 1 / ratio^k, reads:
-      for an instrument's amplitudes, it is the partial's ratio.
+      The list a rule's first step writes, length values long, or null when
+      the generator is unknown or has the wrong arguments. paired_list is
+      the list it is paired with, which a generator such as rolloff(k),
+      1 / ratio^k, reads: for an instrument's amplitudes, its ratios.
+
+  - name: transformed_list
+    description: >
+      A list after one of a rule's later steps: reverse, normalize (divided
+      by its largest value, so it peaks at 1) or reciprocal (1 / each).
+      Unchanged when step is null, past the rule's last step; null for an
+      unknown transform or one given arguments. To add a transform, give it
+      a `when` here and a row in the README's table.
