@@ -236,7 +236,7 @@ range: [C2, C6]                              # optional
 pan: 0                                       # -1 left to 1 right
 ```
 
-The library has `sine` (the default for voices without an instrument), `pluck`, `glass` (an inharmonic bell with a little reverb), `soft_pad` and `warm_bass`.
+The library has `sine` (the default for voices without an instrument), `pluck`, `glass` (an inharmonic bell with a little reverb), `reed` (odd harmonics only, written as rules), `soft_pad` and `warm_bass`.
 
 A voice names its instrument with `instrument:`. The name is looked up in this order:
 
@@ -259,6 +259,21 @@ voices:
 ```
 
 - **partials**: two lists of the same length, paired by position. `ratios` holds each harmonic's frequency as a multiple of the note's, and `amplitudes` its level relative to the others. Levels are rescaled to sum to 1, so instruments are equally loud however many partials they have. Partials at or above half the sample rate are dropped. Lists of different lengths fail a test on `piece_instrument_partials`, and the older `[[ratio, amplitude], …]` pairs fail one on `piece_instruments`; both name the instrument. A piece can change one list and keep the other: `{use: pluck, partials: {amplitudes: [1, 0.2, 0.1, 0.05]}}`.
+- **partials as rules**: either list can be written as a rule instead, as `music/instruments/reed.yml` does:
+
+  ```yaml
+  partials:
+    ratios:     range(1, 16, 2)   # 1, 3, 5 … 15
+    amplitudes: rolloff(1.5)      # each 1 / ratio^1.5
+  ```
+
+  | Generator | Writes | Length |
+  |---|---|---|
+  | `range(start, stop, step)` | `start`, `start + step`, … up to but not including `stop`, as in Python and DuckDB; `step` defaults to 1 | from its numbers |
+  | `fibonacci(n)` | 1, 1, 2, 3, 5, … | `n` |
+  | `rolloff(k)` | 1 / ratio<sup>k</sup> for each ratio; amplitudes only | the ratios' |
+
+  The classic waveforms are rules: a sawtooth is `range(1, 17)` with `rolloff(1)`, a square `range(1, 16, 2)` with `rolloff(1)`, a triangle `range(1, 16, 2)` with `rolloff(2)`. An unknown generator, the wrong number of arguments or a rule that writes nothing fails the same test as lists of different lengths. Inside `{…}` on one line, quote a rule (`{ratios: "range(1, 16, 2)"}`), since YAML splits it at the commas otherwise. Generators are in `macros/list_generators.sql`; adding one takes a line or two there.
 - **adsr**: attack, decay and release in seconds, sustain as a level from 0 to 1. The release starts when the note's written length ends, so notes ring on for `r` seconds.
 - **range**: a note outside it makes the build warn but still plays.
 - **velocity** (voice): 0 to 127, default 100. `velocities: [110, 80, 90, 80]` sets it note by note, repeating like `beats`.

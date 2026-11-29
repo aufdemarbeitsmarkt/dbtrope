@@ -319,13 +319,19 @@ models:
           The instrument's harmonics as a JSON object of two lists of the
           same length, paired by position: ratios, each harmonic's frequency
           as a multiple of the note's, and amplitudes, each one's level.
-          {ratios: [1], amplitudes: [1]}, the fundamental alone, when the
-          instrument doesn't set it.
+          Either list can be a rule instead, a string such as
+          range(1, 16, 2) or rolloff(1.5), which piece_instrument_partials
+          expands with the generators in macros/list_generators.sql. {ratios: [1], amplitudes: [1]},
+          the fundamental alone, when the instrument doesn't set it.
       - name: has_partial_lists
         description: >
-          False when partials isn't written as ratios and amplitudes lists,
-          such as the older [[ratio, amplitude], …] pairs. The failing rows
-          name the piece and the instrument.
+          False when partials doesn't have ratios and amplitudes, each a
+          list or a rule shaped like name(1, 2, …): the older
+          [[ratio, amplitude], …] pairs, or a rule YAML split at its commas
+          because it wasn't quoted inside {…}. The failing rows name the
+          piece and the instrument and show its partials. A rule with an
+          unknown name fails every_partial_has_a_ratio_and_amplitude on
+          piece_instrument_partials instead.
         data_tests:
           - expression_is_true:
               name: partials_are_written_as_two_lists
@@ -380,17 +386,22 @@ models:
     description: >
       The harmonics of each piece's instruments, one row per piece_id,
       instrument_name and partial_index, pairing the instrument's ratios
-      and amplitudes lists by position.
+      and amplitudes lists by position. A list written as a rule, such as
+      range(1, 16, 2), is expanded first by the generators in
+      macros/list_generators.sql. A rule with no length of its own, such
+      as rolloff(k), takes the other list's.
     data_tests:
       - unique_combination_of_columns:
           arguments:
             combination_of_columns: [piece_id, instrument_name, partial_index]
       - expression_is_true:
-          name: partial_lists_are_the_same_length
+          name: every_partial_has_a_ratio_and_amplitude
           description: >
             Fails for each partial missing its ratio or its amplitude: the
-            instrument's two lists differ in length, or one holds an empty
-            value. The failing rows name the piece and the instrument.
+            instrument's two lists differ in length, one holds an empty
+            value, or a rule is unknown, has the wrong number of arguments
+            or writes nothing, such as range(1, 16, 0). The failing rows
+            name the piece and the instrument.
           arguments:
             expression: "frequency_ratio is not null and partial_amplitude is not null"
     columns:
@@ -565,7 +576,7 @@ unit_tests:
         rows: |
           select
               'p' as piece_id,
-              '{"instruments": {"darker": {"use": "organ", "partials": {"amplitudes": [1, 0.1]}}, "old": {"partials": [[1, 1], [2, 0.5]]}, "plain": {"pan": 0.5}}}'::json as score
+              '{"instruments": {"darker": {"use": "organ", "partials": {"amplitudes": [1, 0.1]}}, "old": {"partials": [[1, 1], [2, 0.5]]}, "plain": {"pan": 0.5}, "hollow": {"partials": {"ratios": "range(1, 10, 2)", "amplitudes": "rolloff(2)"}}, "split": {"partials": {"ratios": "range(1", "amplitudes": [1]}}}}'::json as score
       - input: ref('piece_voices')
         rows:
           - {piece_id: p, instrument_name: darker}
@@ -583,8 +594,12 @@ unit_tests:
         - {instrument_name: old, partials: '[[1,1],[2,0.5]]', has_partial_lists: false}
         # no partials: the fundamental alone
         - {instrument_name: plain, partials: '{"ratios": [1], "amplitudes": [1]}', has_partial_lists: true}
+        # either list can be a rule
+        - {instrument_name: hollow, partials: '{"ratios":"range(1, 10, 2)","amplitudes":"rolloff(2)"}', has_partial_lists: true}
+        # what YAML leaves of {ratios: range(1, 16, 2)} unquoted
+        - {instrument_name: split, partials: '{"ratios":"range(1","amplitudes":[1]}', has_partial_lists: false}
 
-  - name: partial_lists_pair_by_position
+  - name: partial_lists_pair_by_position_or_come_from_rules
     model: piece_instrument_partials
     given:
       - input: ref('piece_instruments')
@@ -593,7 +608,20 @@ unit_tests:
           select * from (values
               ('p', 'glass', '{"ratios": [1, 2.76, 5.4], "amplitudes": [1, 0.4, 0.2]}'::json),
               -- one amplitude short: the third partial has no amplitude
-              ('p', 'short', '{"ratios": [1, 2, 3], "amplitudes": [1, 0.5]}'::json)
+              ('p', 'short', '{"ratios": [1, 2, 3], "amplitudes": [1, 0.5]}'::json),
+              -- odd harmonics at 1 / ratio^2, as in a triangle wave
+              ('p', 'triangle', '{"ratios": "range(1, 6, 2)", "amplitudes": "rolloff(2)"}'::json),
+              -- a range with written amplitudes, and its step left out
+              ('p', 'organ', '{"ratios": "range(1, 3)", "amplitudes": [1, 0.5]}'::json),
+              -- written ratios with a rolloff
+              ('p', 'bell', '{"ratios": [1, 2.5], "amplitudes": "rolloff(1)"}'::json),
+              -- the Fibonacci numbers as ratios
+              ('p', 'golden', '{"ratios": "fibonacci(5)", "amplitudes": "rolloff(1)"}'::json),
+              -- a step of 0 gives no ratios: one row, with nothing in it
+              ('p', 'unset', '{"ratios": "range(1, 16, 0)", "amplitudes": "rolloff(1)"}'::json),
+              -- an unknown generator, and rolloff with nothing to read
+              ('p', 'typo', '{"ratios": "rnage(1, 4)", "amplitudes": [1]}'::json),
+              ('p', 'circular', '{"ratios": "rolloff(1)", "amplitudes": "rolloff(1)"}'::json)
           ) as instruments (piece_id, instrument_name, partials)
     expect:
       rows:
@@ -603,6 +631,21 @@ unit_tests:
         - {instrument_name: short, partial_index: 1, frequency_ratio: 1, partial_amplitude: 1}
         - {instrument_name: short, partial_index: 2, frequency_ratio: 2, partial_amplitude: 0.5}
         - {instrument_name: short, partial_index: 3, frequency_ratio: 3, partial_amplitude: null}
+        - {instrument_name: triangle, partial_index: 1, frequency_ratio: 1, partial_amplitude: 1}
+        - {instrument_name: triangle, partial_index: 2, frequency_ratio: 3, partial_amplitude: 0.1111111111111111}
+        - {instrument_name: triangle, partial_index: 3, frequency_ratio: 5, partial_amplitude: 0.04}
+        - {instrument_name: organ, partial_index: 1, frequency_ratio: 1, partial_amplitude: 1}
+        - {instrument_name: organ, partial_index: 2, frequency_ratio: 2, partial_amplitude: 0.5}
+        - {instrument_name: bell, partial_index: 1, frequency_ratio: 1, partial_amplitude: 1}
+        - {instrument_name: bell, partial_index: 2, frequency_ratio: 2.5, partial_amplitude: 0.4}
+        - {instrument_name: golden, partial_index: 1, frequency_ratio: 1, partial_amplitude: 1}
+        - {instrument_name: golden, partial_index: 2, frequency_ratio: 1, partial_amplitude: 1}
+        - {instrument_name: golden, partial_index: 3, frequency_ratio: 2, partial_amplitude: 0.5}
+        - {instrument_name: golden, partial_index: 4, frequency_ratio: 3, partial_amplitude: 0.3333333333333333}
+        - {instrument_name: golden, partial_index: 5, frequency_ratio: 5, partial_amplitude: 0.2}
+        - {instrument_name: unset, partial_index: 1, frequency_ratio: null, partial_amplitude: null}
+        - {instrument_name: typo, partial_index: 1, frequency_ratio: null, partial_amplitude: 1}
+        - {instrument_name: circular, partial_index: 1, frequency_ratio: null, partial_amplitude: null}
 
   - name: named_effects_come_from_the_piece_then_effects_dir
     model: piece_instrument_effects
