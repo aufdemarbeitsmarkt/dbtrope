@@ -64,7 +64,7 @@ named_declarations as (
 /*
     A declaration's settings win over the stored instrument's, key by key:
     json_merge_patch merges objects such as adsr one value at a time and
-    replaces lists such as partials whole.
+    replaces lists such as partials' ratios whole.
 */
 resolved as (
     select
@@ -89,7 +89,15 @@ select
     instrument_source,
     library_instrument_name,
     is_resolved,
-    coalesce(settings -> 'partials', '[[1, 1]]'::json) as partials,
+    coalesce(settings -> 'partials', '{"ratios": [1], "amplitudes": [1]}'::json) as partials,
+    (
+        (settings -> 'partials') is null
+        or coalesce(
+            json_type(settings -> 'partials' -> 'ratios') = 'ARRAY'
+            and json_type(settings -> 'partials' -> 'amplitudes') = 'ARRAY',
+            false
+        )
+    ) as has_partial_lists,
     coalesce((settings -> 'adsr' ->> 'a')::double, 0.01) as attack_seconds,
     coalesce((settings -> 'adsr' ->> 'd')::double, 0) as decay_seconds,
     coalesce((settings -> 'adsr' ->> 's')::double, 1) as sustain_level,
